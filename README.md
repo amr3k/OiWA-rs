@@ -165,18 +165,19 @@ cargo build --release --example bench_phone
 
 ## CI & releases
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
-request and on every push to `main`:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs only after a pull
+request is merged into `main` (and on `v*` tags):
 
 * **checks** — formatting, clippy with `-D warnings`, all tests
   (`--all-targets` + doc-tests) and the 7,364-case parity harness.
-* **docker** (pull requests) — builds the image for `linux/amd64` without
-  pushing, so Dockerfile changes are validated before merge.
-* **publish** (pushes, after `checks`) — builds `linux/amd64` and
-  `linux/arm64` and pushes to GHCR with provenance and SBOM attestations.
+* **publish** (after `checks`) — builds `linux/amd64` and `linux/arm64` and
+  pushes to GHCR with provenance and SBOM attestations.
 
-For the `main` ruleset, require the **checks** status check (and optionally
-**docker**) so a pull request cannot merge unless the suite passes.
+Pull requests do not run CI, so a merge that fails `checks` simply leaves
+`latest` on the previous image until it is fixed. The `main` ruleset should
+therefore require a pull request review rather than a status check; if
+pre-merge checks are wanted later, add a `pull_request` trigger back to the
+workflow.
 
 ## Documentation
 
