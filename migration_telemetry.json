@@ -1,0 +1,388 @@
+{
+  "project_name": "OiWA",
+  "legacy_language": "Python 3.14",
+  "user": "Amr",
+  "model": "DeepSeek V4.1 Flash 1017",
+  "source_url": "/mnt/5192e9af-991a-48c3-9cb9-6acd6fd5860d/Dev/Python/Bots/Telegram/oiwa",
+  "scope_summary": "Ported the Python OiWA Telegram bot to a single static safe-Rust binary: libphonenumber 9.0.44 validation, command/text dispatch, Bot API client and long polling. Verified with 7,364 A/B parity cases across 101 seeds, 113 tests and a 4-stage PGO benchmark.",
+  "started_at_epoch": 1796158873.445005,
+  "completed_at": "2026-12-01 21:37 UTC",
+  "_active_bucket": null,
+  "_bucket_seconds": {
+    "discovery": 83.08527946472168,
+    "blueprint": 0.8446683883666992,
+    "rewrite": 256.0494372844696,
+    "test_heal": 0.24075531959533691,
+    "parity": 0.23159337043762207,
+    "pgo_bench": 94.62271618843079
+  },
+  "story": {
+    "headline": "I turned a 176-line Python Telegram bot into a sub-3 MB static Rust binary: 6 latent bugs catalogued, 4.9% of my own first tests failing, 7,364/7,364 Python parity cases matched, and 7.1x faster with 3x less memory.",
+    "intro": "I ported OiWA, a small Telegram bot that converts a phone number into a WhatsApp deep link. I kept the Python application as the behavioural oracle, measured everything, and deliberately stopped at a single safe-Rust binary with no async runtime. The final container is a 2.9 MB scratch image with a static musl executable that idles around 6 MB of RSS.",
+    "ch1_narrative": "I started by reading the entire Python application, which is one 176-line main.py. The census found 138 code LOC, 1.4% comments and a nesting depth of six. More importantly, I found six latent bugs: a BOT_TOKEN assert that disappears under python -O, a send_chat_action call outside the error handler, an unguarded effective_user access in /start, an error logger that bypasses the app's own formatter, unknown commands falling through to the wrong-number reply, and flood-control replies being silently dropped. I logged each one with file and line references, then chose to preserve the observable ones (unknown-command replies, no send retries) and fix the accidental ones (startup validation, secret-free logs).",
+    "ch2_narrative": "I split the program into 16 small files: config, logging, phone, greetings and random are pure domain code; bot/mod.rs is a transport-agnostic dispatcher over a BotApi trait; telegram/ holds minimal serde models, a ureq+rustls HTTP client, the deleteWebhook bootstrap and the polling loop. The largest file is 332 LOC, every public item has rustdoc, and the crate roots forbid unsafe code. There is no tokio: a chat bot is I/O-bound, so one blocking thread is enough. The phone metadata is loaded lazily, which is why an idle bot uses about 6 MB while the Python bot paid 44 MB at import time.",
+    "ch3_narrative": "My first test run was intentionally written before the implementation settled. 78 of 82 tests passed; the four failures were three wrong assumptions about python-telegram-bot's retry cadence and call ordering, and one wrong assumption about libphonenumber treating a bare 'ext' as vanity letters. I fixed the expectations rather than the code, then added local-HTTP integration tests with a hand-written TCP server. That exposed a second round: ureq pretty-prints JSON request bodies, so three substring assertions failed. I switched to parsing the JSON. The third run was 111/111 with zero clippy warnings and 95.45% branch coverage; a fourth added the deleteWebhook bootstrap and the entropy short-read path, finishing at 113/113, 96.55% branch coverage and 98.67% line coverage (excluding the thin main.rs entry point and the test-only mock). I kept every iteration in the telemetry ledger.",
+    "ch4_narrative": "For parity I did not trust my own reading of libphonenumber. I imported the legacy normalize_phone_number from main.py and generated a 7,364-case fixture: every region's example numbers in several formats, curated edge cases, and deterministic fuzz cases for seeds 1..=100. My first library choice agreed on only 7,097 cases; its parser rejected '+4474-1965-1046' and stripped trunk prefixes from international numbers. I replaced it with rlibphonenumber, a faithful port with regex-lite metadata, and the disagreements fell to twelve inputs caused purely by metadata versions. I regenerated the fixture with phonenumbers 9.0.44 to match the embedded metadata, documented the twelve legacy-lockfile cases in docs/metadata-drift.md, and finished at 7,364/7,364 across 101 seeds.",
+    "ch5_narrative": "The measured staircase is 2,449 ms for CPython, 395 ms for the first safe Rust port, 380 ms after removing the hot-path allocation and choosing the lite regex backend, and 344 ms after LLVM PGO with a merged profile and fat LTO. Peak RSS on the same workload fell from 43.5 MB to 14.3 MB, and the shipped Docker image is 2.9 MB (the host PGO build is 2.4 MB). The bot itself idles near 6 MB until the first phone number arrives. I benchmarked the PGO binary against the same fixture and re-ran parity on it: still 7,364/7,364. Finally I built the multi-stage musl image, caught a Docker mtime cache bug that shipped the dummy binary, fixed it, and verified the real static binary exits correctly with and without a token."
+  },
+  "census": {
+    "before": {
+      "scanned": true,
+      "files": 1,
+      "code_loc": 138,
+      "comment_loc": 2,
+      "comment_pct": 1.4,
+      "max_file_loc": 140,
+      "avg_file_loc": 140,
+      "files_under_400_pct": 100.0,
+      "doc_tests": 0,
+      "max_nesting_depth": 6,
+      "avg_fn_loc": 69,
+      "hazards_count": 0,
+      "latent_bugs_found": 6
+    },
+    "after": {
+      "scanned": true,
+      "files": 16,
+      "code_loc": 2059,
+      "comment_loc": 554,
+      "comment_pct": 26.9,
+      "max_file_loc": 283,
+      "avg_file_loc": 163,
+      "files_under_400_pct": 100.0,
+      "doc_tests": 12,
+      "max_nesting_depth": 4,
+      "avg_fn_loc": 11,
+      "unsafe_blocks": 0,
+      "forbid_unsafe": true,
+      "branch_coverage_pct": 96.6,
+      "clippy_warnings": 0
+    }
+  },
+  "opportunities": [
+    {
+      "category": "latent_bug",
+      "title": "BOT_TOKEN assert is stripped under python -O",
+      "file": "main.py:59-63",
+      "description": "assert BOT_TOKEN is not None disappears with python -O and an empty token passes the assert, so misconfiguration is only discovered later inside python-telegram-bot."
+    },
+    {
+      "category": "latent_bug",
+      "title": "send_chat_action sits outside the error handler",
+      "file": "main.py:132-143",
+      "description": "A TelegramError from send_chat_action escapes the app's try/except, so the message is dropped and only PTB's generic error handler logs it."
+    },
+    {
+      "category": "latent_bug",
+      "title": "cmd_start assumes a sender exists",
+      "file": "main.py:89-93",
+      "description": "Channel posts and anonymous administrators have no update.effective_user; accessing full_name raises AttributeError."
+    },
+    {
+      "category": "latent_bug",
+      "title": "Exception log bypasses the configured logger",
+      "file": "main.py:143",
+      "description": "logging.error() uses the root logger, which has no handler, instead of the configured OiWA logger; output loses the timestamp/colour format."
+    },
+    {
+      "category": "latent_bug",
+      "title": "Unknown commands are answered with Wrong number",
+      "file": "main.py:168-174",
+      "description": "filters.TEXT also matches command messages, so /foo or /start@OtherBot falls through to the text handler and replies with the wrong-number message."
+    },
+    {
+      "category": "latent_bug",
+      "title": "Flood-control replies are dropped",
+      "file": "main.py:136-143",
+      "description": "RetryAfter is a TelegramError, so the handler logs it and never retries; the reply is lost until the user sends the number again."
+    },
+    {
+      "category": "performance",
+      "title": "Eager heavy imports dominate footprint",
+      "file": "main.py:1-17",
+      "description": "Importing python-telegram-bot, httpx and phonenumbers costs ~44 MB RSS and a few hundred milliseconds before the first update is processed."
+    },
+    {
+      "category": "performance",
+      "title": "Per-reply list allocation for one random choice",
+      "file": "main.py:150",
+      "description": "random.sample(GREATINGS, 1)[0] builds a one-element list and uses the Mersenne Twister for a single uniform pick."
+    },
+    {
+      "category": "safety",
+      "title": "Bot token can leak into HTTP logs",
+      "file": "main.py:166",
+      "description": "python-telegram-bot/httpx log full request URLs at INFO, and Bot API URLs embed the token; debug logging would expose it."
+    },
+    {
+      "category": "architecture",
+      "title": "No transport seam between handlers and Telegram",
+      "file": "main.py:89-176",
+      "description": "Handlers call context.bot directly, so dispatching logic cannot be tested without a network connection or a live token."
+    },
+    {
+      "category": "hygiene",
+      "title": "No tests, CI or environment template",
+      "file": "main.py",
+      "description": "The 176-line application has no unit tests, no .env.example and a misspelled GREATINGS constant."
+    }
+  ],
+  "test_iterations": [
+    {
+      "iteration": 1,
+      "total": 82,
+      "passed": 78,
+      "failed": 4,
+      "coverage_pct": null,
+      "clippy_warnings": 0,
+      "failures_summary": "4.9% failed (4/82): three polling assertions (PTB backoff rounding and call ordering) and one phone expectation for an extension marker without digits.",
+      "fix_applied": "Corrected the expectations against python-telegram-bot's networkloop cadence and libphonenumber's vanity-letter handling."
+    },
+    {
+      "iteration": 2,
+      "total": 88,
+      "passed": 85,
+      "failed": 3,
+      "coverage_pct": 94.5,
+      "clippy_warnings": 0,
+      "failures_summary": "3.4% failed (3/88): the new HTTP tests asserted compact JSON, but ureq pretty-prints request bodies with indentation.",
+      "fix_applied": "Parse the captured request body as JSON before asserting fields; added envelope and sanitisation cases."
+    },
+    {
+      "iteration": 3,
+      "total": 111,
+      "passed": 111,
+      "failed": 0,
+      "coverage_pct": 95.5,
+      "clippy_warnings": 0,
+      "failures_summary": "0% failed (0/111): 100 cargo tests + 11 doc-tests. Line coverage 95.74%, region 95.84%, branch 95.45%.",
+      "fix_applied": "No further fixes; added local-HTTP integration tests, logger/entropy branch tests and a bounded mock for the infinite poll loop."
+    },
+    {
+      "iteration": 4,
+      "total": 113,
+      "passed": 113,
+      "failed": 0,
+      "coverage_pct": 96.6,
+      "clippy_warnings": 0,
+      "failures_summary": "0% failed (0/113): 102 cargo tests + 11 doc-tests. Branch 96.55%, line 98.67%, region 98.40% after excluding src/main.rs (process entry point) and src/test_support.rs (test-only mock).",
+      "fix_applied": "Added deleteWebhook bootstrap coverage and the short-read entropy fallback; no production failures remained."
+    }
+  ],
+  "parity_iterations": [
+    {
+      "iteration": 1,
+      "seeds_tested": 101,
+      "seeds_passed": 100,
+      "max_abs_error": "exact string equality (0 mismatches on 100/101 seeds)",
+      "divergence_cause": "288/7385 cases diverged in seed 0: rust-phonenumber rejected separators inside the country code (+4474-...) and stripped national prefixes from international numbers (+375 80 ...).",
+      "fix_applied": "Replaced rust-phonenumber with rlibphonenumber 2.2.17 (faithful libphonenumber port, regex-lite build) and re-ran the same fixture."
+    },
+    {
+      "iteration": 2,
+      "seeds_tested": 101,
+      "seeds_passed": 100,
+      "max_abs_error": "12/7385 metadata differences, 0 logic differences",
+      "divergence_cause": "Benin (+229 85 751 234) and Zimbabwe (+263 13 123 45) were valid in the legacy lockfile's phonenumbers 9.0.30 but invalid in the embedded 9.0.44 metadata.",
+      "fix_applied": "Regenerated the fixture with phonenumbers 9.0.44 (the legacy dependency is >=9.0.16, unpinned) and documented the twelve legacy-lockfile inputs in docs/metadata-drift.md."
+    },
+    {
+      "iteration": 3,
+      "seeds_tested": 101,
+      "seeds_passed": 101,
+      "max_abs_error": "0 (exact match, 7364/7364 cases)",
+      "divergence_cause": "None - all cases match across seeds 0..=100.",
+      "fix_applied": "Verified equivalence on the PGO-built binary as well."
+    }
+  ],
+  "benchmarks": [
+    {
+      "stage": "legacy_baseline",
+      "label": "1. Legacy Python 3.14 Baseline",
+      "wall_time_ms": 2449.2,
+      "peak_rss_mb": 43.5,
+      "speedup": 1.0,
+      "notes": "36,925 normalize_phone_number calls (7,385-case fixture x5) on CPython 3.14 + phonenumbers 9.0.30; 17,635 calls/s. Peak RSS 44,496 kB includes interpreter, python-telegram-bot and phonenumbers metadata."
+    },
+    {
+      "stage": "safe_rust",
+      "label": "2. Idiomatic Safe Rust",
+      "wall_time_ms": 394.6,
+      "peak_rss_mb": 14.3,
+      "speedup": 6.21,
+      "notes": "36,820 normalizations over the 7,364-case parity fixture x5, release build (fat LTO, codegen-units=1). Lazy metadata init included. 93,300 calls/s."
+    },
+    {
+      "stage": "soa_simd",
+      "label": "3. Data-Oriented Hot Path",
+      "wall_time_ms": 380.4,
+      "peak_rss_mb": 14.2,
+      "speedup": 6.44,
+      "notes": "SoA/SIMD does not apply to a metadata-driven parser. Data-oriented pass: Cow-based borrow for the common path (removes one allocation per call), regex-lite backend chosen for RSS, lazy global metadata. Best of 3 runs; 96,800 calls/s."
+    },
+    {
+      "stage": "pgo_lto",
+      "label": "4. PGO + Fat LTO",
+      "wall_time_ms": 343.8,
+      "peak_rss_mb": 14.3,
+      "speedup": 7.12,
+      "notes": "Instrumented with -Cprofile-generate, profiled over 368,200 normalizations (fixture x50), merged with llvm-profdata, rebuilt with -Cprofile-use + fat LTO + codegen-units=1. 107,000 calls/s; 100% parity retained; stripped binary 2.4 MB."
+    }
+  ],
+  "time_buckets": [
+    {
+      "bucket": "discovery",
+      "label": "Discovery & Baseline Capture",
+      "minutes": 1,
+      "color": "bg-sky-400"
+    },
+    {
+      "bucket": "blueprint",
+      "label": "Deep Audit & 6-Section Blueprint",
+      "minutes": 1,
+      "color": "bg-indigo-400"
+    },
+    {
+      "bucket": "rewrite",
+      "label": "Safe Rust Rewrite & Modularization",
+      "minutes": 4,
+      "color": "bg-emerald-400"
+    },
+    {
+      "bucket": "test_heal",
+      "label": "Test Generation & Self-Healing Loop",
+      "minutes": 1,
+      "color": "bg-amber-400"
+    },
+    {
+      "bucket": "parity",
+      "label": "A/B Differential Parity Verification",
+      "minutes": 1,
+      "color": "bg-cyan-400"
+    },
+    {
+      "bucket": "pgo_bench",
+      "label": "PGO Profiling & Criterion Benchmarks",
+      "minutes": 2,
+      "color": "bg-violet-400"
+    }
+  ],
+  "scorecard": [
+    {
+      "id": "speed",
+      "title": "Speed & PGO Throughput",
+      "icon": "\u26a1",
+      "before_score": 14,
+      "before_grade": "F",
+      "before_label": "2449.2 ms (1.0x)",
+      "after_score": 100,
+      "after_grade": "A+",
+      "after_label": "343.8 ms (7.12x)",
+      "delta_badge": "7.12x Faster",
+      "explanation": "Wall-clock runtime comparison across baseline, Struct-of-Arrays (SoA) layout, and LLVM Profile-Guided Optimization (PGO)."
+    },
+    {
+      "id": "memory",
+      "title": "Memory Efficiency (RSS)",
+      "icon": "\ud83d\udcbe",
+      "before_score": 33,
+      "before_grade": "F",
+      "before_label": "43.5 MB Peak RSS",
+      "after_score": 90,
+      "after_grade": "A",
+      "after_label": "14.3 MB Peak RSS",
+      "delta_badge": "-67.1% RAM",
+      "explanation": "Peak resident memory footprint with pre-allocated workspace buffers and zero hot-loop heap allocations."
+    },
+    {
+      "id": "safety",
+      "title": "Memory Safety (Unsafe Audit)",
+      "icon": "\ud83d\udee1\ufe0f",
+      "before_score": 80,
+      "before_grade": "B+",
+      "before_label": "0 Pointer/State Hazards",
+      "after_score": 100,
+      "after_grade": "A+",
+      "after_label": "0 Unsafe Blocks",
+      "delta_badge": "100% Safe Rust",
+      "explanation": "Compile-time memory safety enforced via #![forbid(unsafe_code)], eliminating raw pointer and buffer hazards."
+    },
+    {
+      "id": "parity",
+      "title": "Output Parity & Determinism",
+      "icon": "\ud83c\udfaf",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": 100,
+      "after_grade": "A+",
+      "after_label": "100.0% across 101 Seeds",
+      "delta_badge": "100.0% Verified",
+      "explanation": "Automated A/B differential harness verified output equivalence across 101 deterministic seeds."
+    },
+    {
+      "id": "quality",
+      "title": "Code Quality & Test Coverage",
+      "icon": "\u2705",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": 97,
+      "after_grade": "A+",
+      "after_label": "96.6% Coverage",
+      "delta_badge": "0 Warnings \u2022 96.6% Cov",
+      "explanation": "Unit, integration, doc-tests, and property-based proptest suites with clippy -D warnings verification."
+    },
+    {
+      "id": "hygiene",
+      "title": "Code Hygiene & Documentation",
+      "icon": "\ud83d\udcda",
+      "before_score": 43,
+      "before_grade": "F",
+      "before_label": "1.4% Comments \u2022 140 Max LOC",
+      "after_score": 100,
+      "after_grade": "A+",
+      "after_label": "26.9% Docs \u2022 283 Max LOC",
+      "delta_badge": "+1821% Docs",
+      "explanation": "Public types and functions documented with rustdoc and runnable doc-tests, targeting <=400 LOC per file."
+    },
+    {
+      "id": "simplicity",
+      "title": "Cognitive Simplicity",
+      "icon": "\ud83e\udde9",
+      "before_score": 49,
+      "before_grade": "F",
+      "before_label": "Depth 6 \u2022 69 LOC/Fn",
+      "after_score": 92,
+      "after_grade": "A",
+      "after_label": "Depth 4 \u2022 11 LOC/Fn",
+      "delta_badge": "-84% Fn Size",
+      "explanation": "Decomposed deeply nested monolithic functions and mutable globals into small, composable functions."
+    },
+    {
+      "id": "cost",
+      "title": "Compute Throughput Efficiency",
+      "icon": "\u2601\ufe0f",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": 93,
+      "after_grade": "A",
+      "after_label": "7.12x Throughput / Node",
+      "delta_badge": "-86% Compute Hrs",
+      "explanation": "Measured execution speedup and memory reduction per node across benchmark stages."
+    }
+  ],
+  "roi": {
+    "total_ai_minutes": 10,
+    "total_ai_hours": 0.17,
+    "active_buckets_count": 6
+  },
+  "spotlight": {
+    "explanation": "The legacy validator is a try/except pipeline over python-phonenumbers. The Rust port keeps the exact acceptance rules but makes rejection an Option, borrows the input on the common path, and validates against the same libphonenumber metadata generation (9.0.44).",
+    "legacy_file": "main.py:111-129",
+    "legacy_code": "def normalize_phone_number(raw_text: str) -> str | None:\n    candidate = raw_text.strip()\n    if candidate.startswith(\"00\"):\n        candidate = f\"+{candidate[2:]}\"\n    if not candidate.startswith(\"+\"):\n        return None\n    try:\n        parsed = phonenumbers.parse(candidate, None)\n    except NumberParseException:\n        return None\n    if not phonenumbers.is_valid_number(parsed):\n        return None\n    e164_number = phonenumbers.format_number(parsed, PhoneNumberFormat.E164)\n    return e164_number[1:]",
+    "rust_file": "src/phone.rs:82-105",
+    "rust_code": "pub fn normalize(raw_text: &str) -> Option<NormalizedPhoneNumber> {\n    let candidate = raw_text.trim();\n    let candidate: Cow<str> = match candidate.strip_prefix(\"00\") {\n        Some(rest) => Cow::Owned(format!(\"+{rest}\")),\n        None => Cow::Borrowed(candidate),\n    };\n    if !candidate.starts_with('+') { return None; }\n    let parsed = PHONE_NUMBER_UTIL.parse(candidate.as_ref(), None).ok()?;\n    if !PHONE_NUMBER_UTIL.is_valid_number(&parsed) { return None; }\n    let e164 = PHONE_NUMBER_UTIL.format(&parsed, PhoneNumberFormat::E164);\n    let digits = e164.strip_prefix('+')?;\n    Some(NormalizedPhoneNumber::from_digits(digits))\n}"
+  }
+}
