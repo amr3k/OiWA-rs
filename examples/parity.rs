@@ -1,7 +1,7 @@
-//! A/B differential parity harness.
+//! Golden-corpus parity harness.
 //!
-//! Replays ``tests/fixtures/phone_parity.jsonl`` (generated from the legacy
-//! Python bot) through [`oiwa::phone::normalize`] and reports every mismatch.
+//! Replays ``tests/fixtures/phone_parity.jsonl`` through
+//! [`oiwa::phone::normalize`] and reports every mismatch.
 //!
 //! ```text
 //! cargo run --release --example parity -- tests/fixtures/phone_parity.jsonl
@@ -16,7 +16,7 @@ use std::process::ExitCode;
 
 use serde::Deserialize;
 
-/// One fixture row produced by ``bench/generate_fixture.py``.
+/// One row of the committed phone corpus.
 #[derive(Debug, Deserialize)]
 struct Case {
     seed: u64,
@@ -72,7 +72,7 @@ fn main() -> ExitCode {
             diverged += 1;
             if failures.len() < 25 {
                 failures.push(format!(
-                    "seed {} input {:?}: python {:?} != rust {:?}",
+                    "seed {} input {:?}: expected {:?} != actual {:?}",
                     case.seed, case.input, case.expected, actual
                 ));
             }

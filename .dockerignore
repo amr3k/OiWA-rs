@@ -3,7 +3,6 @@ pgo-data
 .git
 .github
 tests
-bench
 docs
 *.md
 .env

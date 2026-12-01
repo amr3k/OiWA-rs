@@ -3,12 +3,12 @@
 
 //! OiWA binary entry point.
 //!
-//! Startup sequence, mirroring the legacy `main.py`:
+//! Startup sequence:
 //!
-//! 1. Install the logger (debug level, Python-compatible format).
+//! 1. Install the logger at debug level.
 //! 2. Load `.env` and read `BOT_TOKEN`; missing values exit with status 1.
-//! 3. Call `getMe` to learn the bot username, like `Application.initialize`.
-//! 4. Call `deleteWebhook`, like python-telegram-bot's polling bootstrap.
+//! 3. Call `getMe` to learn the bot username.
+//! 4. Call `deleteWebhook` to clear any previously configured webhook.
 //! 5. Long-poll `getUpdates` forever and dispatch each update.
 //!
 //! There is no async runtime and no worker pool: a single blocking thread is
@@ -40,8 +40,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let api = HttpBot::new(config.bot_token().as_str());
     let me = api.get_me()?;
-    // python-telegram-bot's polling bootstrap always clears a previously set
-    // webhook; without this, getUpdates would fail with 409 Conflict.
+    // Always clear a previously set webhook; without this, getUpdates would
+    // fail with 409 Conflict.
     api.delete_webhook()?;
     let username = me.username.unwrap_or_default();
 

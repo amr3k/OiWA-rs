@@ -1,26 +1,26 @@
-//! Long polling, with python-telegram-bot's retry cadence.
+//! Long polling with exponential backoff.
 //!
-//! The legacy `Application.run_polling()` used a 10 second long poll and
-//! retried failed polls forever: immediately after a timeout, with a 1.5x
-//! exponential backoff (capped at 30 seconds) after other errors, and after
-//! `retry_after + 0.5s` when Telegram asked the bot to slow down.  This module
-//! keeps that behaviour, one update batch at a time.
+//! Polls use a 10 second timeout and retry failed polls forever: immediately
+//! after a timeout, with a 1.5x exponential backoff (capped at 30 seconds)
+//! after other errors, and after `retry_after + 0.5s` when Telegram asks the
+//! bot to slow down.  This module keeps that behaviour, one update batch at a
+//! time.
 
 use std::time::Duration;
 
 use crate::bot::Bot;
 use crate::telegram::api::{ApiError, BotApi};
 
-/// Long-poll timeout used by `Application.run_polling()`.
+/// Long-poll timeout.
 pub const DEFAULT_LONG_POLL_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// First delay after a failed poll.
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
 
-/// Backoff never grows past this, matching PTB's `min(30, ...)`.
+/// Backoff never grows past this, matching `min(30, ...)`.
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
 
-/// Every failure multiplies the delay by 1.5, like PTB's polling loop.
+/// Every failure multiplies the delay by 1.5.
 const BACKOFF_MULTIPLIER: f64 = 1.5;
 
 /// Exponential retry delay for failed polls.
@@ -84,7 +84,7 @@ impl<A: BotApi> Poller<A> {
         }
     }
 
-    /// Build a poller with the legacy ten-second timeout.
+    /// Build a poller with the default ten-second timeout.
     #[must_use]
     pub fn with_default_timeout(bot: Bot<A>) -> Self {
         Self::new(bot, DEFAULT_LONG_POLL_TIMEOUT)
@@ -141,7 +141,7 @@ impl<A: BotApi> Poller<A> {
 /// Poll forever, sleeping between failures.
 ///
 /// This function never returns: the process is stopped by a signal (Docker
-/// sends `SIGTERM`), which is also how the legacy container behaved.
+/// sends `SIGTERM`).
 pub fn run<A: BotApi>(poller: &mut Poller<A>) -> ! {
     loop {
         if let Err(error) = poller.poll() {
@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn backoff_follows_the_python_cadence() {
+    fn backoff_follows_the_configured_cadence() {
         let mut backoff = Backoff::new();
         assert_eq!(backoff.next_delay(), Duration::from_secs(1));
         assert_eq!(backoff.next_delay(), Duration::from_millis(1_500));

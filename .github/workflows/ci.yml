@@ -46,7 +46,7 @@ jobs:
       - name: Doc-tests
         run: cargo test --doc
 
-      - name: A/B parity with the Python bot
+      - name: Golden-corpus parity
         run: cargo run --release --example parity -- tests/fixtures/phone_parity.jsonl
 
   docker:

@@ -1,8 +1,7 @@
 //! Bot API requests, responses and the transport abstraction.
 //!
 //! [`BotApi`] is the seam between the dispatcher and the network.  Production
-//! code uses [`crate::telegram::HttpBot`]; tests use a recording mock.  The
-//! request types serialize to exactly the JSON the legacy bot sent.
+//! code uses [`crate::telegram::HttpBot`]; tests use a recording mock.
 
 use std::fmt;
 use std::time::Duration;
@@ -22,7 +21,6 @@ pub trait BotApi {
 
     /// `deleteWebhook`: ensure polling is not blocked by a webhook.
     ///
-    /// python-telegram-bot always calls this while starting polling, because
     /// `getUpdates` fails with 409 Conflict while a webhook is configured.
     ///
     /// # Errors
@@ -63,7 +61,7 @@ pub enum ApiError {
     Telegram {
         /// HTTP-like error code reported by Telegram.
         code: u16,
-        /// Human-readable description, identical to python-telegram-bot's text.
+        /// Human-readable description, as reported by Telegram.
         description: String,
     },
     /// The response was HTTP-valid but did not match the Bot API contract.
@@ -73,7 +71,7 @@ pub enum ApiError {
 impl fmt::Display for ApiError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            // python-telegram-bot renders Telegram errors as their description.
+            // Telegram errors render as their description.
             Self::Telegram { description, .. } => formatter.write_str(description),
             Self::Transport(message) => write!(formatter, "Network error: {message}"),
             Self::Protocol(message) => write!(formatter, "Protocol error: {message}"),
@@ -86,7 +84,7 @@ impl std::error::Error for ApiError {}
 /// Text parsing mode accepted by `sendMessage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParseMode {
-    /// Telegram's HTML subset.  The legacy bot used it for `/help`.
+    /// Telegram's HTML subset.  Used for `/help`.
     #[serde(rename = "HTML")]
     Html,
 }

@@ -1,7 +1,6 @@
 //! Benchmarks the Safe Rust phone-normalization kernel.
 //!
-//! Replays every input in the parity fixture a fixed number of times so the
-//! numbers are directly comparable with ``bench/python_baseline.py``:
+//! Replays every input in the phone corpus a fixed number of times:
 //!
 //! ```text
 //! cargo build --release --example bench_phone

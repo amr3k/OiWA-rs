@@ -1,28 +1,24 @@
-//! Logging that mirrors the legacy bot's stderr output.
+//! Logging written to stderr in the bot's established format.
 //!
-//! The Python bot installs a `logging.StreamHandler` on a logger named
-//! `OiWA` with a custom formatter:
+//! Every record is rendered on a single line:
 //!
 //! ```text
 //! 2026-12-01 12:00:00,123 - OiWA - INFO - message
 //! ```
 //!
 //! The whole line is wrapped in an ANSI colour chosen by level (grey for
-//! debug, blue for info, yellow for warning, red for error; the Python
-//! `CRITICAL` colour is unused because Rust's `log` crate has no critical
-//! level) and written to stderr.  This module reproduces that format
-//! exactly, including the `YYYY-MM-DD HH:MM:SS,mmm` timestamp.  Timestamps
-//! are UTC; the legacy container ran with `TZ=UTC` in practice.
+//! debug, blue for info, yellow for warning, red for error) and written to
+//! stderr.  The `YYYY-MM-DD HH:MM:SS,mmm` timestamp is always UTC.
 //!
-//! Only records emitted by this crate (`oiwa*` targets) are printed, which
-//! matches the Python setup where third-party loggers had no handler.
+//! Only records emitted by this crate (`oiwa*` targets) are printed, so
+//! third-party crates cannot pollute the bot's output.
 
 use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
-/// Logger name printed in every line, matching `logging.getLogger("OiWA")`.
+/// Logger name printed in every line.
 const LOGGER_NAME: &str = "OiWA";
 
 const RESET: &str = "\x1b[0m";
@@ -41,8 +37,7 @@ impl Log for StderrLogger {
     }
 
     fn log(&self, record: &Record<'_>) {
-        // Third-party crates (`ureq`, ...) must not pollute the bot's log in
-        // the same way python-telegram-bot's loggers did not have a handler.
+        // Third-party crates (`ureq`, ...) must not pollute the bot's log.
         if !record.target().starts_with("oiwa") {
             return;
         }
@@ -59,7 +54,7 @@ impl Log for StderrLogger {
     }
 }
 
-/// Install the global logger at [`LevelFilter::Debug`], like the legacy bot.
+/// Install the global logger at [`LevelFilter::Debug`].
 ///
 /// Calling this more than once is harmless; the first installation wins.
 pub fn init() {
@@ -69,7 +64,7 @@ pub fn init() {
     log::set_max_level(LevelFilter::Debug);
 }
 
-/// Render one log line in the legacy format, without a trailing newline.
+/// Render one log line, without a trailing newline.
 ///
 /// ```
 /// # use oiwa::logging::format_line;
@@ -93,7 +88,7 @@ pub fn format_line(level: Level, message: &str, epoch_millis: u128) -> String {
     )
 }
 
-/// Python's `logging` level names (`WARNING`, not `WARN`).
+/// Level names as they appear in log lines (`WARNING`, not `WARN`).
 fn level_name(level: Level) -> &'static str {
     match level {
         Level::Error => "ERROR",
@@ -182,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn renders_the_legacy_line_shape() {
+    fn renders_the_expected_line_shape() {
         let line = format_line(Level::Info, "hello", 0);
         assert_eq!(
             line,
@@ -191,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn colour_follows_the_python_formatter() {
+    fn colour_follows_the_level() {
         assert!(format_line(Level::Debug, "x", 0).starts_with(GREY));
         assert!(format_line(Level::Trace, "x", 0).starts_with(GREY));
         assert!(format_line(Level::Info, "x", 0).starts_with(BLUE));
@@ -200,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn level_names_match_python() {
+    fn level_names_are_spelled_out() {
         assert!(format_line(Level::Debug, "x", 0).contains(" - DEBUG - "));
         assert!(format_line(Level::Info, "x", 0).contains(" - INFO - "));
         assert!(format_line(Level::Warn, "x", 0).contains(" - WARNING - "));

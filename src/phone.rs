@@ -1,10 +1,7 @@
 //! Phone-number normalization shared by every entry point.
 //!
-//! The public surface mirrors ``normalize_phone_number`` from the legacy
-//! Python bot, which delegates validation to Google's libphonenumber through
-//! the ``phonenumbers`` package.  This crate uses a faithful Rust port
-//! ([`rlibphonenumber`]) compiled against metadata `v9.0.44`, the same
-//! metadata generation as `phonenumbers` 9.0.44.
+//! Validation is delegated to Google's libphonenumber through the
+//! [`rlibphonenumber`] crate, compiled against metadata `v9.0.44`.
 //!
 //! # Pipeline
 //!
@@ -31,7 +28,7 @@ use rlibphonenumber::{PHONE_NUMBER_UTIL, PhoneNumberFormat};
 /// A phone number that libphonenumber accepted, stored as E.164 digits.
 ///
 /// The leading ``+`` is intentionally omitted: it is the exact value that the
-/// legacy bot interpolates into the WhatsApp deep link
+/// WhatsApp deep link expects
 /// (``https://api.whatsapp.com/send?phone=<digits>&text=``).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NormalizedPhoneNumber(String);
@@ -67,9 +64,8 @@ impl NormalizedPhoneNumber {
 
 /// Normalize a raw Telegram message into WhatsApp-compatible digits.
 ///
-/// Returns [`None`] for anything the legacy bot rejects: non-text input,
-/// numbers without an international prefix, and numbers that fail
-/// libphonenumber validation.
+/// Returns [`None`] for non-text input, numbers without an international
+/// prefix, and numbers that fail libphonenumber validation.
 ///
 /// ```
 /// # use oiwa::phone::normalize;
@@ -81,7 +77,7 @@ impl NormalizedPhoneNumber {
 pub fn normalize(raw_text: &str) -> Option<NormalizedPhoneNumber> {
     let candidate = raw_text.trim();
 
-    // The legacy bot accepts the international "00" prefix as an alias for "+".
+    // The international "00" prefix is accepted as an alias for "+".
     // Borrow in the common case so a normal reply costs one allocation (the
     // resulting digits) rather than two.
     let candidate: Cow<'_, str> = match candidate.strip_prefix("00") {
@@ -121,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_extensions_like_the_legacy_bot() {
+    fn drops_extensions() {
         let number = normalize("+447419651046x123").expect("valid");
         assert_eq!(number.as_str(), "447419651046");
     }
@@ -183,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_full_width_digits_like_python() {
+    fn rejects_full_width_digits() {
         assert!(normalize("＋４４７４１９６５１０４６").is_none());
     }
 }
