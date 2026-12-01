@@ -4,6 +4,8 @@
 a direct WhatsApp chat link, so you never have to save a number to your
 contacts first.
 
+[![CI](https://github.com/amr3k/OiWA-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/amr3k/OiWA-rs/actions/workflows/ci.yml)
+
 <div align="center" width="100%">
 <img width=200 src="logo.png">
 </div>
@@ -74,27 +76,43 @@ Logs go to stderr in the same format as the Python bot:
 
 ## Docker
 
+Every merge to `main` publishes a multi-architecture image to GHCR:
+
+```sh
+docker run -d --name oiwa --restart unless-stopped \
+  -e BOT_TOKEN=your_token \
+  ghcr.io/amr3k/oiwa-rs:latest
+```
+
+Available tags:
+
+| Tag | When |
+| --- | ---- |
+| `latest` | Every push to `main` |
+| `sha-<short>` | Every push (pin this for reproducible deploys) |
+| `v<version>` | Every `v*` git tag |
+
+The image is a multi-stage `rust:1.90-alpine` → `scratch` build containing a
+static musl binary. It runs as UID/GID `1000:1000`, exposes no ports and needs
+no runtime libc, CA bundle or async runtime.
+
+Build it locally:
+
 ```sh
 docker build -t oiwa .
 docker run -d --name oiwa --restart unless-stopped -e BOT_TOKEN=your_token oiwa
 ```
 
-Or with Compose (the bundled `docker-compose.yml` builds the image locally;
-edit the token first):
+### Coolify
 
-```sh
-docker compose up -d --build
-```
+Create a **Docker Image** resource pointing at
+`ghcr.io/amr3k/oiwa-rs:latest`, set the `BOT_TOKEN` environment variable and
+deploy. No ports or persistent volumes are required.
 
-The image is a multi-stage build: `rust:1.90-alpine` compiles a static musl
-binary, and the runtime stage is `scratch`. The container runs as UID/GID
-`1000:1000`.
-
-Multi-architecture build:
-
-```sh
-docker buildx build --platform linux/amd64,linux/arm64 -t oiwa:<version> .
-```
+If the GHCR package is private, add a registry credential with the
+`read:packages` scope in Coolify, or make the package public after publishing
+it (GitHub → your profile → Packages → `oiwa-rs` → Package settings →
+Change visibility).
 
 ## Development
 
@@ -157,14 +175,27 @@ cargo build --release --example bench_phone
 Reproduce the Python side with
 `bench/python_baseline.py --legacy-dir /path/to/python/oiwa`.
 
+## CI & releases
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
+request and on every push to `main`:
+
+* **checks** — formatting, clippy with `-D warnings`, all tests
+  (`--all-targets` + doc-tests) and the 7,364-case parity harness.
+* **docker** (pull requests) — builds the image for `linux/amd64` without
+  pushing, so Dockerfile changes are validated before merge.
+* **publish** (pushes, after `checks`) — builds `linux/amd64` and
+  `linux/arm64` and pushes to GHCR with provenance and SBOM attestations.
+
+For the `main` ruleset, require the **checks** status check (and optionally
+**docker**) so a pull request cannot merge unless the suite passes.
+
 ## Documentation
 
 * [`docs/blueprint.md`](docs/blueprint.md) — audit, module map, dispatch
   fidelity, testing and benchmarking plan.
 * [`docs/metadata-drift.md`](docs/metadata-drift.md) — the twelve numbers whose
   validity changed with the newer metadata.
-* [`migration_telemetry.json`](migration_telemetry.json) — measured migration
-  telemetry (tests, parity, benchmarks, timings).
 
 ## License
 
