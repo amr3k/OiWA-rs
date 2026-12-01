@@ -196,6 +196,9 @@ For the `main` ruleset, require the **checks** status check (and optionally
   fidelity, testing and benchmarking plan.
 * [`docs/metadata-drift.md`](docs/metadata-drift.md) — the twelve numbers whose
   validity changed with the newer metadata.
+* [`PRIVACY.md`](PRIVACY.md) — what the bot receives, what it stores (nothing)
+  and which third parties are involved. Use it as the bot's privacy policy URL
+  in BotFather (bot settings).
 
 ## License
 
