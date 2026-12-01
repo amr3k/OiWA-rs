@@ -9,7 +9,7 @@ same WhatsApp deep link.
 
 ## 1. Codebase Audit, Legacy Census & Latent Bugs Discovered
 
-### Census (`migration_telemetry.json`, phase `before`)
+### Census (legacy Python source, phase `before`)
 
 | Metric | Value |
 | ------ | ----- |
