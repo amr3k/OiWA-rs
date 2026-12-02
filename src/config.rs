@@ -1,10 +1,9 @@
 //! Runtime configuration.
 //!
-//! The legacy bot reads a single environment variable, `BOT_TOKEN`, after
-//! calling `python-dotenv`'s `load_dotenv()`.  This module reproduces that
-//! contract: a `.env` file in the working directory is loaded when present,
-//! existing environment variables win over the file, and a missing or empty
-//! token refuses to start the process.
+//! The bot reads a single environment variable, `BOT_TOKEN`.  A `.env` file in
+//! the working directory is loaded when present, existing environment
+//! variables win over the file, and a missing or empty token refuses to start
+//! the process.
 
 use std::env;
 use std::fmt;
@@ -28,9 +27,8 @@ pub struct BotToken(String);
 impl BotToken {
     /// Wrap a token, rejecting values that cannot possibly work.
     ///
-    /// Empty values are rejected.  The legacy bot's `assert BOT_TOKEN is not
-    /// None` accepted an empty string and failed later while building the
-    /// Telegram application; both paths end in a non-zero exit.
+    /// Empty values are rejected.  An empty token can never work, so startup
+    /// fails immediately with a non-zero exit.
     #[must_use]
     pub fn new(value: impl Into<String>) -> Option<Self> {
         let value = value.into();
@@ -63,7 +61,7 @@ pub struct Config {
 impl Config {
     /// Load `.env` (when present) and read the process environment.
     ///
-    /// This mirrors `load_dotenv()` followed by `environ.get("BOT_TOKEN")`:
+    /// This mirrors a standard dotenv load followed by reading `BOT_TOKEN`:
     /// variables already present in the environment are never overridden by
     /// the file.
     ///
@@ -156,7 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_whitespace_like_the_legacy_bot() {
+    fn keeps_whitespace() {
         let config = Config::from_lookup(|_| Some(" \n".to_owned())).expect("non-empty");
         assert_eq!(config.bot_token().as_str(), " \n");
     }

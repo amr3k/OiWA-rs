@@ -1,7 +1,7 @@
 //! Property-based tests for the pure domain layer.
 //!
-//! These complement the fixture-based parity suite: they do not compare
-//! against Python, but assert invariants that must hold for *every* input.
+//! These complement the fixture-based parity suite by asserting invariants
+//! that must hold for *every* input.
 
 use proptest::prelude::*;
 

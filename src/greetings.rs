@@ -1,12 +1,11 @@
 //! The greeting list used before every WhatsApp link.
 //!
-//! The strings are byte-for-byte identical to the legacy Python bot
-//! (`GREATINGS` in `main.py`, typo included in the original).  Changing them
-//! changes user-visible behaviour, so they are covered by tests.
+//! The strings are part of the bot's user-visible behaviour, so they are
+//! covered by tests.
 
 use crate::random::Rng;
 
-/// Every greeting the bot can send, copied verbatim from the Python bot.
+/// Every greeting the bot can send.
 pub const GREETINGS: [&str; 20] = [
     "Great! Here's your link",
     "Sure thing! Take a look at this",
@@ -32,8 +31,7 @@ pub const GREETINGS: [&str; 20] = [
 
 /// Pick a greeting uniformly at random.
 ///
-/// This replaces Python's `random.sample(GREETINGS, 1)[0]` without allocating
-/// a one-element list.
+/// A single uniform pick, without allocating a one-element list.
 ///
 /// ```
 /// # use oiwa::{greetings, random::Rng};
@@ -53,7 +51,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn the_list_matches_the_legacy_bot() {
+    fn the_list_has_twenty_entries() {
         assert_eq!(GREETINGS.len(), 20);
         assert_eq!(GREETINGS[0], "Great! Here's your link");
         assert_eq!(

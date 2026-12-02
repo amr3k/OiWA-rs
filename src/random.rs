@@ -1,6 +1,6 @@
 //! A tiny deterministic PRNG.
 //!
-//! The legacy bot only needs one random decision per successful reply: which
+//! The bot only needs one random decision per successful reply: which
 //! greeting to attach to the WhatsApp link.  Pulling in `rand` for that would
 //! add a sizeable dependency tree, so this module implements SplitMix64 — the
 //! same generator Rust's `std` documents as a building block for seeded

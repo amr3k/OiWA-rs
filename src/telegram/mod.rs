@@ -2,9 +2,7 @@
 //!
 //! Only the four endpoints OiWA actually uses are implemented: `getMe`,
 //! `getUpdates`, `sendMessage` and `sendChatAction`.  Keeping the client
-//! small is deliberate: the legacy bot used python-telegram-bot (and an async
-//! HTTP stack) to perform the same four calls, which dominated its memory
-//! footprint.
+//! small keeps the bot's memory footprint low.
 //!
 //! The dispatcher in [`crate::bot`] talks to the [`BotApi`] trait, so every
 //! behaviour can be tested without a network connection.

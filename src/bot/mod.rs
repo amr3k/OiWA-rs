@@ -1,15 +1,7 @@
 //! Transport-agnostic message dispatch.
 //!
-//! This is a faithful port of the legacy Python handlers:
-//!
-//! | Legacy handler | Rust method |
-//! | -------------- | ----------- |
-//! | `cmd_start` | [`Bot::handle_start`] |
-//! | `cmd_help` | [`Bot::handle_help`] |
-//! | `main` / `phone_handler` | [`Bot::handle_text`] |
-//!
 //! Handler order, command matching, the "typing" action, the random greeting,
-//! the inline keyboard and the exact reply strings all match the Python bot.
+//! the inline keyboard and the exact reply strings are all defined here.
 //! Every side effect goes through [`BotApi`], so the whole dispatcher is
 //! covered by unit tests without touching the network.
 
@@ -23,14 +15,14 @@ use crate::telegram::{
     SendMessage, Update,
 };
 
-/// Reply sent by `/help`, copied verbatim from the legacy bot.
+/// Reply sent by `/help`.
 pub const HELP_REPLY: &str =
     "You can send the phone number you want to chat with (eg +447419651046)";
 
 /// Reply sent when a text message is not a valid international number.
 pub const WRONG_NUMBER_REPLY: &str = "❌ Wrong number";
 
-/// Prefix of the WhatsApp deep link, copied verbatim from the legacy bot.
+/// Prefix of the WhatsApp deep link.
 pub const WHATSAPP_URL_PREFIX: &str = "https://api.whatsapp.com/send?phone=";
 
 /// Commands handled by the bot.
@@ -53,8 +45,7 @@ pub struct Bot<A: BotApi> {
 impl<A: BotApi> Bot<A> {
     /// Build a dispatcher for a bot whose username is `username`.
     ///
-    /// The username is used to accept `/command@username` forms, exactly like
-    /// python-telegram-bot's `CommandHandler`.
+    /// The username is used to accept `/command@username` forms.
     #[must_use]
     pub fn new(api: A, username: impl Into<String>, rng: Rng) -> Self {
         Self {
@@ -72,8 +63,8 @@ impl<A: BotApi> Bot<A> {
 
     /// Handle a single update.
     ///
-    /// Mirrors `Application.process_update`: handlers are evaluated in the
-    /// order `start`, `help`, `text`, and at most one handler runs.
+    /// Handlers are evaluated in the order `start`, `help`, `text`, and at
+    /// most one handler runs.
     pub fn handle_update(&mut self, update: &Update) {
         if let Some(command) = command_for(update, &self.username) {
             match command {
@@ -89,7 +80,7 @@ impl<A: BotApi> Bot<A> {
         let Some(text) = message.text.as_deref() else {
             return;
         };
-        // `filters.TEXT` is `bool(message.text)`, so empty text is ignored.
+        // Empty text is ignored rather than treated as a wrong number.
         if text.is_empty() {
             return;
         }
@@ -103,9 +94,8 @@ impl<A: BotApi> Bot<A> {
             return;
         };
         let Some(user) = message.from.as_ref() else {
-            // python-telegram-bot raised AttributeError here (channel posts
-            // and anonymous administrators have no `from`), which its error
-            // handler logged without replying.
+            // Channel posts and anonymous administrators have no `from`;
+            // log the error without replying.
             error!("🔴 Exception!: message has no sender");
             return;
         };
@@ -131,8 +121,8 @@ impl<A: BotApi> Bot<A> {
     fn handle_text(&mut self, message: &Message, text: &str) {
         let chat_id = message.chat.id;
 
-        // In the legacy bot this call sat *outside* the try/except block, so a
-        // failure aborted the rest of the handler.  Preserve that ordering.
+        // The typing action must succeed before validation; a failure aborts
+        // the rest of the handler.
         if let Err(error) = self.api.send_chat_action(chat_id, ChatAction::Typing) {
             error!("🔴 Exception!: {error}");
             return;
@@ -151,7 +141,7 @@ impl<A: BotApi> Bot<A> {
         }
     }
 
-    /// Send one message, logging failures like the legacy bot did.
+    /// Send one message, logging failures.
     fn send(&self, request: SendMessage) {
         if let Err(error) = self.api.send_message(&request) {
             error!("🔴 Exception!: {error}");
@@ -161,7 +151,7 @@ impl<A: BotApi> Bot<A> {
 
 /// Decide whether an update selects a command handler.
 ///
-/// This reproduces python-telegram-bot's rules:
+/// The rules are:
 ///
 /// * only `message` and `edited_message` updates are considered;
 /// * the text must start with `/` at byte 0;

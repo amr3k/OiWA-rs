@@ -29,8 +29,7 @@ pub struct Update {
 impl Update {
     /// The message carried by this update, whatever the update kind.
     ///
-    /// This matches python-telegram-bot's `Update.effective_message`, whose
-    /// precedence is `message`, `edited_message`, `channel_post`,
+    /// Precedence is `message`, `edited_message`, `channel_post`,
     /// `edited_channel_post`.
     #[must_use]
     pub fn effective_message(&self) -> Option<&Message> {
@@ -43,9 +42,8 @@ impl Update {
 
     /// The message eligible for command handlers.
     ///
-    /// python-telegram-bot's `CommandHandler` is wrapped in
-    /// `filters.UpdateType.MESSAGES`, which only accepts `message` and
-    /// `edited_message` — commands in channel posts are ignored.
+    /// Only `message` and `edited_message` are accepted, so commands in
+    /// channel posts are ignored.
     #[must_use]
     pub fn command_message(&self) -> Option<&Message> {
         self.message.as_ref().or(self.edited_message.as_ref())
@@ -98,7 +96,7 @@ pub struct User {
 }
 
 impl User {
-    /// Full display name, matching python-telegram-bot's `User.full_name`.
+    /// Full display name: first name, optionally followed by the last name.
     ///
     /// ```
     /// # use oiwa::telegram::User;
@@ -237,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn full_name_matches_python_even_with_an_empty_last_name() {
+    fn full_name_keeps_the_trailing_space_for_an_empty_last_name() {
         let user = User {
             first_name: "Amr".to_owned(),
             last_name: Some(String::new()),

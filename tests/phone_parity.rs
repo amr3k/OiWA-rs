@@ -1,18 +1,16 @@
-//! A/B differential parity against the legacy Python implementation.
+//! Golden-corpus parity tests for phone normalization.
 //!
-//! `tests/fixtures/phone_parity.jsonl` was produced by
-//! `bench/generate_fixture.py`, which imports `normalize_phone_number` from
-//! the original `main.py` and records its answer for every input.  The inputs
-//! come from two sources:
+//! `tests/fixtures/phone_parity.jsonl` records the expected answer for every
+//! input, so the tests compare the current implementation against the corpus
+//! rather than regenerating it.  The inputs come from two sources:
 //!
 //! * curated edge cases plus libphonenumber example numbers for every region
 //!   (seed `0`);
 //! * deterministic fuzz cases for seeds `1..=100`.
 //!
-//! The fixture was generated with `phonenumbers` 9.0.44 so it matches the
-//! metadata embedded in `rlibphonenumber` 2.2.17.  See
-//! `docs/metadata-drift.md` for the twelve numbers that changed validity
-//! between the legacy lockfile (9.0.30) and 9.0.44.
+//! The corpus reflects libphonenumber metadata 9.0.44, matching the metadata
+//! embedded in `rlibphonenumber` 2.2.17.  See `docs/metadata-drift.md` for the
+//! twelve numbers that changed validity in the older 9.0.30 corpus.
 
 use std::collections::BTreeMap;
 
@@ -38,7 +36,7 @@ fn actual(input: &str) -> Option<String> {
 }
 
 #[test]
-fn every_python_case_matches() {
+fn every_golden_case_matches() {
     let cases = cases();
     let mut failures = Vec::new();
     let mut seeds = BTreeMap::<u64, usize>::new();
@@ -49,7 +47,7 @@ fn every_python_case_matches() {
         let actual = actual(&case.input);
         if actual != case.expected {
             failures.push(format!(
-                "seed {} input {:?}: python {:?} != rust {:?}",
+                "seed {} input {:?}: expected {:?} != actual {:?}",
                 case.seed, case.input, case.expected, actual
             ));
         }
