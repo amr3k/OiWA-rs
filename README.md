@@ -148,10 +148,10 @@ Workload: 7,364 inputs × 5 = 36,820 normalizations, measured with
 | Safe Rust (data-oriented pass) | 380 ms | 96,800/s | 14.2 MB |
 | Safe Rust + PGO + fat LTO | 344 ms | 107,100/s | 14.3 MB |
 
-The Docker image is built with fat LTO and `codegen-units = 1`; the PGO profile
-is a build-time experiment and is not required for the image (the bot is
-I/O-bound, so the extra ~10% on the CPU microbenchmark is not noticeable in
-production).
+The Docker image is built with thin LTO. The 344 ms row was measured with fat
+LTO plus PGO; thin LTO gives up roughly 1–2% of that microbenchmark, which is
+not worth serialising the linker for on an I/O-bound bot. The PGO profile is a
+build-time experiment and is not required for the image.
 
 The phone metadata is initialized lazily on the first phone number, so an idle
 bot stays around **6 MB RSS** and only grows to ~14 MB once it starts
@@ -170,8 +170,14 @@ request is merged into `main` (and on `v*` tags):
 
 * **checks** — formatting, clippy with `-D warnings`, all tests
   (`--all-targets` + doc-tests) and the 7,364-case parity harness.
-* **publish** (after `checks`) — builds `linux/amd64` and `linux/arm64` and
-  pushes to GHCR with provenance and SBOM attestations.
+* **publish** (after `checks`) — builds `linux/amd64` on `ubuntu-24.04` and
+  `linux/arm64` on `ubuntu-24.04-arm`, each pushing by digest to GHCR.
+* **merge** (after `publish`) — assembles the per-architecture digests into one
+  multi-arch manifest and attaches a build-provenance attestation to the index.
+
+Building arm64 through QEMU binfmt took over half an hour for this dependency
+graph, so the two architectures compile in parallel on native runners instead.
+The manifest a consumer pulls is identical either way.
 
 Pull requests do not run CI, so a merge that fails `checks` simply leaves
 `latest` on the previous image until it is fixed. The `main` ruleset should
